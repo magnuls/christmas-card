@@ -26,7 +26,7 @@
   @keyframes bounce { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, -85%) scale(1.06); } }
   @media (prefers-reduced-motion: no-preference) { #open:enabled { animation: bounce 0.6s ease-in-out infinite; } }
 </style>
-<canvas id="c" role="img" aria-label="Cartoon kiwi birds dancing on a snowy mountain summit on a bright day, each wearing a hand-written name tag: Lil M at the front in an Optiver cap with a Jane Street backpack that Hanni is peeking out of, holding a Chinese flag, Pete in a priest's hat with a gold cross, Zoe in a diamond necklace with a designer handbag, G-Body in camouflage and a red Make America Great Again cap with a toy rifle and grenades, and Big M in a nurse's cap with a stethoscope. Behind them are a decorated Christmas tree, an Italian flag and a North Korean flag, with presents from trading firms and tech companies scattered around"></canvas>
+<canvas id="c" role="img" aria-label="Cartoon kiwi birds dancing on a snowy mountain summit on a bright day, each wearing a hand-written name tag: Lil M at the front in an Optiver cap with a Jane Street backpack that Hanni is peeking out of, holding a Chinese flag, Pete in a priest's hat with a gold cross, Zoe in a diamond necklace with a designer handbag, G-Body in camouflage and a red Make America Great Again cap with a toy rifle and grenades, Big M in a nurse's cap with a stethoscope, and her small son Colt, striped red and black, with a crooked crown, an Israeli flag and a hockey stick. Behind them are a decorated Christmas tree, an Italian flag and a North Korean flag, with presents from trading firms and tech companies scattered around"></canvas>
 <div id="title"><h1>Merry Christmas</h1><svg id="lights" aria-hidden="true"></svg></div>
 <button id="open" class="panel" disabled>Loading the kiwis</button>
 <p id="bubble" role="status" hidden></p>
@@ -56,6 +56,7 @@ const LINES = {
   Gbody: ['The grenades are decorative. Probably.', 'I have secured the perimeter of the tree.', 'Sir, the cairn looked at me funny.', 'I camouflaged so well I lost my own legs.', 'Requesting air support for dessert.', 'This hat makes my beak great again.'],
   Bigm: ['Your pulse is Jingle Bells. That is not normal.', 'I prescribe two candy canes and a nap.', 'Technically none of us should be breathing up here.', 'Stop showing me your rash, it is Christmas.', 'I have been awake since the ninth.', 'Birds do not have elbows. I checked everyone.'],
   Lilm: ['My expected value of presents is positive.', 'I am long snow, short sleep.', 'Somebody is in my backpack and it is fine.', 'I priced the tree. It is overvalued.', 'Bid three candy canes, offered at five.', 'I make markets in gravy.'],
+  Colt: ['I am not a toddler. I am a king.', 'Mom said I can stay up until the puck drops.', 'Two minutes for being adorable.', 'I called dibs on every present.', 'My other crown is also crooked.', 'Can we go home? I left my puck there.'],
   Hanni: ['我在背包里，很暖和。', '这只鸟走得太慢了。', '谁吃了我的饺子？', '圣诞快乐！红包拿来。', '我比那棵树可爱。', '别晃了，我要晕了。', '这里的雪没有哈尔滨的好。'],
 };
 const GIFTS = [[-4.4, 0.9, 0.5], [-2.9, 1.9, 0.3], [-1.5, 3.4, 0.2], [1.6, 3.5, -0.25], [3.0, 1.9, -0.3], [4.5, 0.8, -0.5], [-4.3, -2.0, 0.4], [4.3, -2.1, -0.4], [-1.5, -3.2, 0.15], [1.5, -3.3, -0.2], [-0.6, -2.6, 0.5], [0.7, -2.5, -0.4], [-3.5, 3.0, 0.6], [3.6, 3.0, -0.6], [0, -1.6, 0.3]];
@@ -66,6 +67,7 @@ const FAMILY = [
   { name: 'Gbody', file: 'gbody.glb', size: 1.7, wide: [-1.75, 0.5, 0.2], tall: [-1.5, 0.5, 0.3] },
   { name: 'Bigm', file: 'bigm.glb', size: 1.6, wide: [1.75, 0.5, -0.2], tall: [1.5, 0.5, -0.3] },
   { name: 'Lilm', file: 'lilm.glb', size: 1.53, wide: [0, 2.3, 0], tall: [0, 2.6, 0] },
+  { name: 'Colt', file: 'colt.glb', size: 0.9, wide: [2.3, 1.5, -0.2], tall: [1.2, 2.0, -0.2] },
 ].map(who => { const [x, z, turn] = tall ? who.tall : who.wide; return { ...who, x, z, turn }; });
 
 const scene = new THREE.Scene();
@@ -274,7 +276,7 @@ back.addEventListener('click', leave);
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') leave();
-  const pick = ['Lilm', 'Hanni', 'Pete', 'Zoe', 'Gbody', 'Bigm'][Number(e.key) - 1];
+  const pick = ['Lilm', 'Hanni', 'Pete', 'Zoe', 'Gbody', 'Bigm', 'Colt'][Number(e.key) - 1];
   if (pick) look(pick);
 });
 let press;
