@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merry Christmas from the kiwis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --sky: #5aa0e6; --ink: #17306e; --cream: #f6efd8; }
+  html, body { margin: 0; height: 100%; background: var(--sky); overflow: hidden; }
+  body { font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-weight: 700; color: #fff; text-align: center; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+  #title { position: fixed; left: 50%; top: max(2vh, 8px); transform: translateX(-50%); width: max-content; transition: opacity 0.4s; padding: 0.55em 0.7em 0.6em; font-size: clamp(2.1rem, 9.5vw, 5.4rem); pointer-events: none; }
+  #lights { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; font-size: 1rem; }
+  h1 { margin: 0; font-family: "Mountains of Christmas", Fredoka, cursive; font-size: 1em; font-weight: 700; line-height: 1; letter-spacing: 0.01em; color: transparent; background: repeating-linear-gradient(-55deg, #d8262c 0 0.16em, #fff 0.16em 0.32em); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0.035em #8a1220; filter: drop-shadow(0 0.05em 0 #0f5a2e) drop-shadow(0 0.1em 0.08em rgba(23, 48, 110, 0.45)); }
+  .panel { background: var(--cream); color: var(--ink); border: 2px dashed var(--ink); border-radius: 14px; outline: 4px solid var(--cream); }
+  #open { position: fixed; left: 50%; top: 87%; transform: translate(-50%, -50%); padding: 14px 30px; font: inherit; font-weight: 700; font-size: clamp(1.2rem, 5vw, 1.7rem); cursor: pointer; }
+  #bubble { position: fixed; left: 0; top: 0; max-width: min(72vw, 21rem); padding: 0.7em 1em; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 1.6em; font-size: clamp(1rem, 4vw, 1.35rem); line-height: 1.25; pointer-events: none; transform: translate(-50%, calc(-100% - 1.6em)); }
+  #bubble::before, #bubble::after { content: ""; position: absolute; left: 50%; background: #fff; border: 3px solid var(--ink); border-radius: 50%; }
+  #bubble::before { width: 0.9em; height: 0.9em; bottom: -1.05em; margin-left: -0.2em; }
+  #bubble::after { width: 0.5em; height: 0.5em; bottom: -1.65em; margin-left: 0.5em; }
+  #back { position: fixed; left: 12px; bottom: 12px; padding: 8px 16px; font: inherit; font-size: 1rem; cursor: pointer; }
+  .panel:focus-visible { outline: 4px solid var(--ink); }
+  #open[disabled] { cursor: progress; opacity: 0.8; }
+  @keyframes bounce { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, -85%) scale(1.06); } }
+  @media (prefers-reduced-motion: no-preference) { #open:enabled { animation: bounce 0.6s ease-in-out infinite; } }
+</style>
+<canvas id="c" role="img" aria-label="Cartoon kiwi birds dancing on a snowy mountain summit on a bright day, each wearing a hand-written name tag: Lil M at the front in an Optiver cap with a Jane Street backpack that Hanni is peeking out of, holding a Chinese flag, Pete in a priest's hat with a gold cross, Zoe in a diamond necklace with a designer handbag, G-Body in camouflage and a red Make America Great Again cap with a toy rifle and grenades, and Big M in a nurse's cap with a stethoscope. Behind them are a decorated Christmas tree, an Italian flag and a North Korean flag, with presents from trading firms and tech companies scattered around"></canvas>
+<div id="title"><h1>Merry Christmas</h1><svg id="lights" aria-hidden="true"></svg></div>
+<button id="open" class="panel" disabled>Loading the kiwis</button>
+<p id="bubble" role="status" hidden></p>
+<button id="back" class="panel" hidden>Back to everyone</button>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { startCarol, SONG, BPM, LOOP_BEATS } from './carol.js';
+
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HAZE = '#cce6ff', PHRASE = 4, FADE = 0.3;
+const DANCES = ['dance_bounce', 'dance_twist', 'dance_sway', 'dance_jump', 'dance_kick', 'dance_shuffle', 'dance_peck', 'dance_headbang', 'dance_spin', 'dance_cancan'];
+const TREE = [0, -4.3];
+const HOME = new THREE.Vector3(0, 1.5, 0);
+const LINES = {
+  Pete: ['Bless this summit and all its presents.', 'I have forgiven the pigeon. Mostly.', 'The Pope has not returned my calls about the lasagna.', 'Is it a sin to regift? Asking for me.', 'Italy invented snow. Look it up.', 'I blessed the Wi-Fi. It did nothing.'],
+  Zoe: ['This bag has its own bag.', 'I only shop on days ending in y.', 'The diamonds are real. The bird is debatable.', 'Who put a mountain here? I would like to speak to its manager.', 'Do not touch the handbag. The handbag knows.', 'I came for the view and stayed for the gift receipts.'],
+  Gbody: ['The grenades are decorative. Probably.', 'I have secured the perimeter of the tree.', 'Sir, the cairn looked at me funny.', 'I camouflaged so well I lost my own legs.', 'Requesting air support for dessert.', 'This hat makes my beak great again.'],
+  Bigm: ['Your pulse is Jingle Bells. That is not normal.', 'I prescribe two candy canes and a nap.', 'Technically none of us should be breathing up here.', 'Stop showing me your rash, it is Christmas.', 'I have been awake since the ninth.', 'Birds do not have elbows. I checked everyone.'],
+  Lilm: ['My expected value of presents is positive.', 'I am long snow, short sleep.', 'Somebody is in my backpack and it is fine.', 'I priced the tree. It is overvalued.', 'Bid three candy canes, offered at five.', 'I make markets in gravy.'],
+  Hanni: ['我在背包里，很暖和。', '这只鸟走得太慢了。', '谁吃了我的饺子？', '圣诞快乐！红包拿来。', '我比那棵树可爱。', '别晃了，我要晕了。', '这里的雪没有哈尔滨的好。'],
+};
+const GIFTS = [[-4.4, 0.9, 0.5], [-2.9, 1.9, 0.3], [-1.5, 3.4, 0.2], [1.6, 3.5, -0.25], [3.0, 1.9, -0.3], [4.5, 0.8, -0.5], [-4.3, -2.0, 0.4], [4.3, -2.1, -0.4], [-1.5, -3.2, 0.15], [1.5, -3.3, -0.2], [-0.6, -2.6, 0.5], [0.7, -2.5, -0.4], [-3.5, 3.0, 0.6], [3.6, 3.0, -0.6], [0, -1.6, 0.3]];
+const tall = innerWidth < innerHeight;
+const FAMILY = [
+  { name: 'Pete', file: 'pete.glb', size: 1.9, wide: [-3.3, -0.7, 0.35], tall: [-1.2, -1.6, 0.25], flag: [-2.7, -3.4] },
+  { name: 'Zoe', file: 'zoe.glb', size: 1.5, wide: [3.3, -0.7, -0.35], tall: [1.2, -1.6, -0.25], flag: [2.7, -3.4] },
+  { name: 'Gbody', file: 'gbody.glb', size: 1.7, wide: [-1.75, 0.5, 0.2], tall: [-1.5, 0.5, 0.3] },
+  { name: 'Bigm', file: 'bigm.glb', size: 1.6, wide: [1.75, 0.5, -0.2], tall: [1.5, 0.5, -0.3] },
+  { name: 'Lilm', file: 'lilm.glb', size: 1.53, wide: [0, 2.3, 0], tall: [0, 2.6, 0] },
+].map(who => { const [x, z, turn] = tall ? who.tall : who.wide; return { ...who, x, z, turn }; });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(HAZE);
+scene.add(new THREE.HemisphereLight('#ffffff', '#9fbdf0', 2.4));
+const sun = new THREE.DirectionalLight('#fff4dc', 2.4);
+sun.position.set(-4.5, 7, 5.5);
+scene.add(sun);
+
+const blobCanvas = document.createElement('canvas');
+blobCanvas.width = blobCanvas.height = 64;
+const blobCtx = blobCanvas.getContext('2d');
+const fade = blobCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+fade.addColorStop(0, 'rgba(40,70,150,.55)');
+fade.addColorStop(1, 'rgba(40,70,150,0)');
+blobCtx.fillStyle = fade;
+blobCtx.fillRect(0, 0, 64, 64);
+const blob = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blobCanvas), transparent: true, depthWrite: false });
+
+const flakes = new Float32Array(1800).map((_, i) => i % 3 === 1 ? Math.random() * 11 : Math.random() * 30 - 15);
+const snowGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(flakes, 3));
+scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 0.13, transparent: true, opacity: 0.9, depthWrite: false })));
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas });
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 1500);
+camera.position.set(0, tall ? 6.5 : 3, 10);
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(HOME);
+controls.enablePan = false;
+controls.maxPolarAngle = Math.PI / 2 - 0.06;
+controls.minDistance = 1.5;
+controls.maxDistance = 30;
+controls.addEventListener('start', () => { fly = false; });
+
+const dither = new ShaderPass({
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    float cell(vec2 l){ return l.x * 2.0 + l.y * 3.0 - l.x * l.y * 4.0; }
+    float bayer(vec2 p){
+      vec2 q = floor(mod(p, 4.0));
+      return (4.0 * cell(mod(q, 2.0)) + cell(floor(q / 2.0)) + 0.5) / 16.0;
+    }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float levels = 7.0;
+      c.rgb = floor(c.rgb * levels + bayer(gl_FragCoord.xy)) / levels;
+      gl_FragColor = c;
+    }`,
+});
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new OutputPass());
+composer.addPass(dither);
+
+let homeDistance, focus, fly;
+function fit() {
+  const w = innerWidth, h = innerHeight, chunky = w < 700 ? 1.04 : 2.08;
+  const width = Math.round(w / chunky), height = Math.round(h / chunky);
+  renderer.setSize(width, height, false);
+  composer.setSize(width, height);
+  camera.aspect = w / h;
+  homeDistance = tall ? 8.5 / camera.aspect : Math.max(9.5, 16 / camera.aspect);
+  if (!focus) camera.position.sub(controls.target).setLength(homeDistance).add(controls.target);
+  camera.updateProjectionMatrix();
+}
+fit();
+addEventListener('resize', fit);
+matchMedia('(orientation: portrait)').addEventListener('change', () => location.reload());
+
+const button = document.getElementById('open');
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'));
+const world = Promise.all(['summit.glb', 'range.glb', 'dressing.glb', 'tree.glb', 'presents.glb'].map(async file => {
+  const { scene: part } = await loader.loadAsync(file);
+  part.traverse(o => {
+    if (file === 'range.glb' && o.isMesh) o.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  });
+  if (file === 'tree.glb') part.position.set(TREE[0], 0, TREE[1]);
+  if (file === 'presents.glb') part.children.forEach((gift, i) => {
+    const [x, z, turn] = GIFTS[i];
+    gift.position.set(x, 0, z);
+    gift.rotation.y = turn;
+  });
+  scene.add(part);
+}));
+const outlines = [];
+const kiwis = await Promise.all([world, ...FAMILY.map(async (who, i) => {
+  const gltf = await loader.loadAsync(who.file);
+  const root = gltf.scene;
+  root.scale.setScalar(who.size);
+  root.position.set(who.x, 0, who.z);
+  root.rotation.y = who.turn;
+  root.traverse(o => {
+    o.frustumCulled = false;
+    if (o.material?.metalness > 0.3) o.material.metalness = 0.3;
+  });
+  scene.add(root);
+  if (who.name === 'Lilm') root.traverse(o => {
+    if (!o.isSkinnedMesh || !(o.name + o.parent.name).includes('Kiwi')) return;
+    const ink = new THREE.MeshBasicMaterial({ color: '#17306e', side: THREE.BackSide });
+    ink.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.012;'); };
+    const outline = new THREE.SkinnedMesh(o.geometry, ink);
+    outline.frustumCulled = false;
+    outline.bind(o.skeleton, o.bindMatrix);
+    outlines.push([o.parent, outline]);
+  });
+  const flag = root.children.find(o => o.name.startsWith('Prop_Flag'));
+  if (flag) {
+    root.updateMatrixWorld(true);
+    scene.attach(flag);
+    const pole = new THREE.Box3().setFromObject(flag);
+    flag.position.x += who.flag[0] - (who.x < 0 ? pole.max.x : pole.min.x);
+    flag.position.z += who.flag[1] - (pole.min.z + pole.max.z) / 2;
+  }
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42 * who.size, 24), blob);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(who.x, 0.04 + i * 0.001, who.z);
+  scene.add(shadow);
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = Object.fromEntries(gltf.animations.map(clip => {
+    const a = mixer.clipAction(clip);
+    a.setEffectiveWeight(clip.name === 'idle' ? 1 : 0).play();
+    return [clip.name, a];
+  }));
+  return { ...who, root, mixer, actions, weights: { idle: 1 } };
+})]).then(all => all.slice(1)).catch(e => (console.error(e), null));
+
+if (!kiwis) {
+  button.textContent = 'The card could not load. Check your connection and reload.';
+} else {
+  button.textContent = 'Click here';
+  button.disabled = false;
+}
+
+const BULBS = ['#ff3b30', '#ffd23f', '#2fd15a', '#3d8bff'];
+const lights = document.getElementById('lights');
+let strands = [];
+function string() {
+  const { width: w, height: h } = lights.getBoundingClientRect();
+  const r = Math.min(w, h) * 0.2, size = Math.max(4, h * 0.035);
+  const straight = [w - 2 * r, h - 2 * r], turn = Math.PI * r / 2, around = 2 * (straight[0] + straight[1]) + 4 * turn;
+  const count = Math.round(around / (size * 5.5) / 4) * 4;
+  const at = d => {
+    const corners = [[w - r, r, -1], [w - r, h - r, 0], [r, h - r, 1], [r, r, 2]];
+    const starts = [[r, 0, 1, 0], [w, r, 0, 1], [w - r, h, -1, 0], [0, h - r, 0, -1]];
+    for (let side = 0; side < 4; side++) {
+      const run = straight[side % 2];
+      if (d < run) return [starts[side][0] + starts[side][2] * d, starts[side][1] + starts[side][3] * d];
+      d -= run;
+      if (d < turn) { const a = corners[side][2] * Math.PI / 2 + d / r; return [corners[side][0] + r * Math.cos(a), corners[side][1] + r * Math.sin(a)]; }
+      d -= turn;
+    }
+    return [r, 0];
+  };
+  const groups = BULBS.map(() => '');
+  let wire = '';
+  for (let i = 0; i < count; i++) {
+    const [x, y] = at(around * i / count), [mx, my] = at(around * (i + 0.5) / count);
+    const sag = size * 0.9, cx = w / 2, cy = h / 2, far = Math.hypot(mx - cx, my - cy);
+    const [nx, ny] = at(around * (i + 1) / count);
+    wire += `${i ? 'L' : 'M'}${x} ${y}Q${mx - (mx - cx) / far * sag} ${my - (my - cy) / far * sag} ${nx} ${ny}`;
+    groups[i % 4] += `<circle cx="${x}" cy="${y}" r="${size * 2.2}" fill="${BULBS[i % 4]}" opacity="0.3"/><circle cx="${x}" cy="${y}" r="${size}" fill="${BULBS[i % 4]}" stroke="#0c3d20" stroke-width="${size * 0.25}"/>`;
+  }
+  lights.innerHTML = `<path d="${wire}" fill="none" stroke="#0c3d20" stroke-width="${size * 0.45}"/>` + groups.map(g => `<g>${g}</g>`).join('');
+  strands = [...lights.querySelectorAll('g')];
+}
+document.fonts.ready.then(string);
+addEventListener('resize', string);
+const PITCHES = [...new Set(SONG.lead.map(([pitch]) => pitch).filter(Boolean))].sort();
+let onset = 0;
+const NOTES = SONG.lead.map(([pitch, beats]) => { const note = { beat: onset, beats, group: pitch ? PITCHES.indexOf(pitch) % 4 : -1 }; onset += beats; return note; });
+function blink(song, wall) {
+  if (still) return strands.forEach(g => { g.style.opacity = 1; });
+  if (song < 0) return strands.forEach((g, i) => { g.style.opacity = Math.floor(wall * 2) % 4 === i ? 1 : 0.3; });
+  const beat = song * BPM / 60 % LOOP_BEATS;
+  const note = NOTES.findLast(n => n.beat <= beat);
+  const glow = Math.max(0, 1 - (beat - note.beat) / Math.max(note.beats, 1) * 0.8);
+  const pulse = 0.25 * (1 - beat % 1);
+  strands.forEach((g, i) => { g.style.opacity = i === note.group ? 0.3 + 0.7 * glow : 0.2 + pulse; });
+}
+
+outlines.forEach(([parent, outline]) => parent.add(outline));
+const title = document.getElementById('title'), bubble = document.getElementById('bubble'), back = document.getElementById('back');
+const box = new THREE.Box3(), spot = new THREE.Vector3(), ray = new THREE.Raycaster();
+function look(name) {
+  const kiwi = kiwis?.find(k => k.name === (name === 'Hanni' ? 'Lilm' : name));
+  if (!kiwi) return leave();
+  const rider = name === 'Hanni' && kiwi.root.getObjectByName('Prop_Hanni');
+  focus = { name, kiwi, rider, distance: rider ? 2.6 : kiwi.size * 3.4 };
+  fly = true;
+  const lines = LINES[name].filter(line => line !== bubble.textContent);
+  bubble.textContent = lines[Math.floor(Math.random() * lines.length)];
+  bubble.lang = name === 'Hanni' ? 'zh' : 'en';
+  bubble.hidden = back.hidden = false;
+  title.style.opacity = 0.2;
+}
+function leave() {
+  focus = null;
+  fly = true;
+  bubble.hidden = back.hidden = true;
+  title.style.opacity = 1;
+}
+back.addEventListener('click', leave);
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') leave();
+  const pick = ['Lilm', 'Hanni', 'Pete', 'Zoe', 'Gbody', 'Bigm'][Number(e.key) - 1];
+  if (pick) look(pick);
+});
+let press;
+canvas.addEventListener('pointerdown', e => { press = e.isPrimary && [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!press || !e.isPrimary || !kiwis || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 6) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  const hit = ray.intersectObjects(kiwis.map(k => k.root), true)[0];
+  if (!hit) return leave();
+  let rider = false, o = hit.object;
+  for (; o.parent !== scene; o = o.parent) rider ||= o.name.includes('Hanni');
+  look(rider ? 'Hanni' : kiwis.find(k => k.root === o).name);
+});
+function follow(dt) {
+  const ease = 1 - Math.exp(-dt * 5);
+  let top = 0;
+  if (focus?.rider) {
+    box.setFromObject(focus.rider).getCenter(spot);
+    top = box.max.y + 0.1;
+  } else if (focus) {
+    spot.copy(focus.kiwi.root.position).setY(focus.kiwi.size * 0.72);
+    top = focus.kiwi.size * 1.28;
+  } else spot.copy(HOME);
+  const step = spot.clone().sub(controls.target).multiplyScalar(ease);
+  controls.target.add(step);
+  camera.position.add(step);
+  if (fly) {
+    const offset = camera.position.clone().sub(controls.target);
+    if (focus?.rider) offset.lerp(new THREE.Vector3(0.8, 0.45, 1).setLength(offset.length()), ease);
+    if (!focus) offset.lerp(new THREE.Vector3(0, tall ? 5 : 1.5, 10).setLength(offset.length()), ease);
+    offset.setLength(THREE.MathUtils.lerp(offset.length(), focus ? focus.distance : homeDistance, ease));
+    camera.position.copy(controls.target).add(offset);
+  }
+  if (!focus) return;
+  spot.setY(top).project(camera);
+  const half = bubble.offsetWidth / 2 + 6;
+  bubble.style.left = `${THREE.MathUtils.clamp((spot.x + 1) / 2 * innerWidth, half, innerWidth - half)}px`;
+  bubble.style.top = `${Math.max((1 - spot.y) / 2 * innerHeight, 130)}px`;
+}
+
+let audio, carol;
+button.addEventListener('click', () => {
+  audio = new AudioContext();
+  audio.resume();
+  carol = startCarol(audio);
+  button.remove();
+});
+
+let last = performance.now() / 1000;
+renderer.setAnimationLoop(() => {
+  const wall = performance.now() / 1000, dt = Math.min(wall - last, 0.1);
+  last = wall;
+  const song = carol ? audio.currentTime - carol.startTime : -1;
+  const dancing = song >= 0 && !still;
+  const t = dancing ? song : wall;
+  kiwis?.forEach((k, i) => {
+    const want = dancing ? DANCES[(Math.floor(t / PHRASE) + i * 3) % DANCES.length] : 'idle';
+    for (const name in k.actions) {
+      const w = THREE.MathUtils.clamp((k.weights[name] ?? 0) + (name === want ? dt : -dt) / FADE, 0, 1);
+      k.weights[name] = w;
+      k.actions[name].setEffectiveWeight(w);
+    }
+    k.mixer.setTime(t);
+  });
+  if (!still) {
+    for (let i = 1; i < flakes.length; i += 3) {
+      flakes[i] = flakes[i] < 0 ? 11 : flakes[i] - dt * (0.7 + i % 5 * 0.08);
+      flakes[i - 1] += Math.sin(wall * 0.8 + i) * dt * 0.25;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  blink(song, wall);
+  follow(dt);
+  controls.update();
+  composer.render();
+});
+</script>
+</html>
